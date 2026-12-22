@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>probe</title><pre id="o">loading</pre><script>
+const K="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRqZHBzZG93ZWZvc2Z0dGVjd3R0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMDgyNDIsImV4cCI6MjA5NzY4NDI0Mn0.WR_i5M8LH6x1J22reMWj_Sh-8mObimqxqnYMUBL6fI8";
+const g=async(l,m)=>{const t=Date.now();const r=await fetch(`https://tjdpsdowefosfttecwtt.supabase.co/functions/v1/apt-trades?lawd=${l}&months=${m}`,{headers:{Authorization:"Bearer "+K}});const j=await r.json();j.ms=Date.now()-t;j.status=r.status;return j};
+(async()=>{let out="";const names={};
+for(const l of["41210","11530"])for(const y of [2026,2025,2021,2015,2006]){const ms=[];for(let i=1;i<=12;i++)ms.push(y+String(i).padStart(2,"0"));
+try{const j=await g(l,ms.join(","));out+=`${l} ${y} status=${j.status} ${j.error||""} mode=${j.mode} ${j.ms}ms counts=${JSON.stringify(Object.fromEntries(Object.entries(j.months||{}).map(([k,v])=>[k,v.length])))} err=${JSON.stringify(j.errors)}\n`;
+for(const a of Object.values(j.months||{}).flat())if(/푸르지오|도덕|한진|래미안|e편한|이편한|센트레빌|두산/.test(a[1])){const k=[l,...a.slice(0,5)].join("|");(names[k]??={n:0,y:{},ar:{}});names[k].n++;names[k].y[y]=1;names[k].ar[a[5]]=(names[k].ar[a[5]]||0)+1}}catch(e){out+=l+" "+y+" "+e+"\n"}
+o.textContent=out}
+o.textContent=out+Object.entries(names).sort().map(([k,v])=>k+" n="+v.n+" y="+Object.keys(v.y)+" "+JSON.stringify(v.ar)).join("\n")+"\nDONE"})()</script>
