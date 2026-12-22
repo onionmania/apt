@@ -35,7 +35,7 @@ class ApiError extends Error {
 async function call(op: string, key: string, lawd: string, ym: string, page: number) {
   const url = `${BASE}${OPS[op]}?serviceKey=${key}&LAWD_CD=${lawd}&DEAL_YMD=${ym}&pageNo=${page}&numOfRows=${PAGE}`;
   let last = "NETWORK";
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
       const t = await r.text();
@@ -44,7 +44,14 @@ async function call(op: string, key: string, lawd: string, ym: string, page: num
       if (r.status === 401 || r.status === 403 || ["20", "30", "31", "32"].includes(code)) {
         throw new ApiError("KEY");
       }
-      if (r.status === 429 || code === "22") throw new ApiError("QUOTA");
+      // 22 = 하루 한도. 429 = 짧은 시간에 몰린 요청이므로 쉬었다가 다시 받는다.
+      if (code === "22") throw new ApiError("QUOTA");
+      console.log(`upstream status=${r.status} code=${code.slice(0, 6)} ${lawd} ${ym} try=${i + 1}`);
+      if (r.status === 429) {
+        last = "BUSY";
+        await new Promise((s) => setTimeout(s, 700 * 2 ** i + Math.random() * 500));
+        continue;
+      }
       last = `HTTP_${r.status}_${code.slice(0, 6)}`;
     } catch (e) {
       if (e instanceof ApiError) throw e;
@@ -98,13 +105,15 @@ Deno.serve(async (req: Request) => {
   }
 
   // 상세 API 신청이 안 되어 있으면 기본 API 로 넘어간다.
+  const result: Record<string, unknown[]> = {};
+  const errors: Record<string, string> = {};
   try {
-    await call(mode, key, lawd, months[0], 1);
+    result[months[0]] = await month(mode, key, lawd, months[0]);
   } catch (e) {
     if ((e as ApiError).code !== "KEY") return json({ error: (e as ApiError).code }, 502);
     const other = mode === "dev" ? "basic" : "dev";
     try {
-      await call(other, key, lawd, months[0], 1);
+      result[months[0]] = await month(other, key, lawd, months[0]);
       mode = other;
     } catch (e2) {
       return json({ error: (e2 as ApiError).code }, 502);
@@ -112,10 +121,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const op = mode;
-  const result: Record<string, unknown[]> = {};
-  const errors: Record<string, string> = {};
-  const queue = [...months];
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  const queue = months.slice(1);
+  await Promise.all(Array.from({ length: 2 }, async () => {
     for (let ym = queue.shift(); ym; ym = queue.shift()) {
       try { result[ym] = await month(op, key, lawd, ym); }
       catch (e) { errors[ym] = (e as ApiError).code ?? "UNKNOWN"; }

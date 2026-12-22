@@ -170,7 +170,7 @@ async function dbGet(keys){const d=await idb();if(!d)return[];return new Promise
 async function dbPut(k,v){const d=await idb();if(d)try{d.transaction("m","readwrite").objectStore("m").put(v,k)}catch{}}
 const ttl=i=>NOW-i<3?6*36e5:NOW-i<13?7*864e5:180*864e5;
 const fresh=(v,i)=>v&&Date.now()-v.t<ttl(i);
-const inflight=new Map();
+const inflight=new Map(),WAIT=[2000,5000,10000,20000];
 class E extends Error{}
 async function fetchBatch(lawd,idx){
   let r,j;
@@ -183,18 +183,25 @@ async function load(lawd,from,to,onp){
   const all=[];for(let i=to;i>=from;i--)all.push(i);
   const cold=all.filter(i=>!mem.has(lawd+ym(i)));
   (await dbGet(cold.map(i=>lawd+ym(i)))).forEach((v,k)=>{if(v)mem.set(lawd+ym(cold[k]),v)});
-  const need=all.filter(i=>!fresh(mem.get(lawd+ym(i)),i)),jobs=[];
-  for(let i=0;i<need.length;i+=12)jobs.push(need.slice(i,i+12));
-  let done=0,err=null;onp?.(0,jobs.length);
-  await Promise.all([0,1,2].map(async()=>{for(let b;(b=jobs.shift())&&!["KEY","NO_KEY","QUOTA"].includes(err);){
-    const id=lawd+b[0]+"-"+b.length;
-    try{if(!inflight.has(id))inflight.set(id,fetchBatch(lawd,b).finally(()=>inflight.delete(id)));await inflight.get(id)}catch(e){err=e.message}
-    onp?.(++done)}}));
-  if(err)throw new E(err);
+  const left=()=>all.filter(i=>!fresh(mem.get(lawd+ym(i)),i)),total=left().length;let err=null;onp?.(0,total);
+  // 6개월씩 차례로 받고, 거절된 달은 쉬었다가 다시 받는다
+  for(let round=0;round<5;round++){
+    const need=left();if(!need.length)return;
+    if(round){await new Promise(r=>setTimeout(r,WAIT[round-1]))}
+    err=null;
+    for(let i=0;i<need.length;i+=6){
+      const b=need.slice(i,i+6),id=lawd+b[0]+"-"+b.length;
+      try{if(!inflight.has(id))inflight.set(id,fetchBatch(lawd,b).finally(()=>inflight.delete(id)));await inflight.get(id)}catch(e){err=e.message}
+      onp?.(total-left().length);
+      if(["KEY","NO_KEY","QUOTA"].includes(err))throw new E(err);
+      if(err==="BUSY")await new Promise(r=>setTimeout(r,WAIT[0]));
+    }
+  }
+  if(left().length)throw new E(err||"BUSY");
 }
 const MSG={NO_KEY:"서버에 실거래가 인증키가 아직 없습니다. Supabase 비밀값 DATA_GO_KR_KEY를 확인해 주세요.",
 KEY:"인증키가 거절되었습니다. 막 발급받은 키는 바로 쓰이지 않을 수 있으니 한두 시간 뒤 다시 눌러 주세요. 계속되면 아파트 매매 실거래가 활용신청이 승인됐는지 확인해 주세요.",
-QUOTA:"오늘 조회할 수 있는 횟수를 다 썼습니다. 내일 다시 열어 주세요.",NETWORK:"연결이 되지 않아 일부 거래를 불러오지 못했습니다."};
+QUOTA:"오늘 조회할 수 있는 횟수를 다 썼습니다. 받은 거래는 저장되어 있으니 내일 이어서 불러오면 됩니다.",BUSY:"실거래가 서버가 바빠 일부 달을 아직 받지 못했습니다. 다시 누르면 남은 달만 이어서 받습니다.",NETWORK:"연결이 되지 않아 일부 거래를 불러오지 못했습니다."};
 const msg=c=>MSG[c]||"실거래가 서버가 응답하지 않아 일부 거래를 불러오지 못했습니다.";
 const kOf=r=>r[0]||r[2]+"|"+r[3];
 function index(lawd){ // 단지별로 모으기
@@ -223,11 +230,13 @@ let runId=0,errCode=null;
 async function refresh(){
   const id=++runId;errCode=null;render();
   const ls=[...new Set(S.items.map(i=>i.lawd))],P={};
-  const show=()=>{if(id!==runId)return;let d=0,t=0;for(const l in P){d+=P[l][0];t+=P[l][1]}if(t&&d<t)status(`실거래가 불러오는 중 (${ls.map(l=>RN[l]?.n||l).join(", ")})`,d/t)};
+  let last=0;const show=()=>{if(id!==runId)return;
+    if(Date.now()-last>2500&&!document.activeElement?.matches("select")){last=Date.now();resolve();render()}
+    let d=0,t=0;for(const l in P){d+=P[l][0];t+=P[l][1]}if(t&&d<t)status(`실거래가 불러오는 중 ${d}/${t}개월 (${ls.map(l=>RN[l]?.n||l).join(", ")}). 처음 한 번만 오래 걸리고, 다 받을 때까지 상승률이 계속 바뀝니다.`,d/t)};
   await Promise.all(ls.map(l=>load(l,S.from,S.to,(d,t)=>{P[l]=[d,t??P[l][1]];show()}).catch(e=>{errCode=e.message})));
   if(id!==runId)return;
   resolve();render();
-  errCode?status(msg(errCode),null,true):status(null);
+  errCode?status(msg(errCode)+" 빠진 달이 있어 아래 상승률은 아직 정확하지 않습니다.",null,true):status(null);
 }
 function status(t,p,retry){const s=$("status");s.hidden=!t;s.textContent="";if(!t)return;s.append(el("div","",t));
   if(p!=null){const b=el("div","bar"),i=el("i");i.style.width=Math.max(4,p*100)+"%";b.append(i);s.append(b)}
