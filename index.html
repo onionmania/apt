@@ -165,18 +165,21 @@ const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
 let focus=null,limit=30;
 /* ---------- 데이터 ---------- */
 const mem=new Map();let dbp=null;
-const idb=()=>dbp??=new Promise(r=>{try{const q=indexedDB.open("apt-trades",1);q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const idb=()=>dbp??=new Promise(r=>{try{const q=indexedDB.open("apt-trades-2",1);q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
 async function dbGet(keys){const d=await idb();if(!d)return[];return new Promise(r=>{const st=d.transaction("m").objectStore("m"),o=[];let n=keys.length;if(!n)r(o);keys.forEach((k,i)=>{const q=st.get(k);q.onsuccess=()=>{o[i]=q.result;--n||r(o)};q.onerror=()=>{--n||r(o)}})})}
 async function dbPut(k,v){const d=await idb();if(d)try{d.transaction("m","readwrite").objectStore("m").put(v,k)}catch{}}
 const ttl=i=>NOW-i<3?6*36e5:NOW-i<13?7*864e5:180*864e5;
 const fresh=(v,i)=>v&&Date.now()-v.t<ttl(i);
+try{indexedDB.deleteDatabase("apt-trades")}catch{}
 const inflight=new Map(),WAIT=[2000,5000,10000,20000];
 class E extends Error{}
-async function fetchBatch(lawd,idx){
+async function fetchBatch(lawd,idx,saved){
   let r,j;
-  try{r=await fetch(`${API}?lawd=${lawd}&months=${idx.map(ym)}`,{headers:{Authorization:"Bearer "+PUB}});j=await r.json()}catch{throw new E("NETWORK")}
+  try{r=await fetch(`${API}?lawd=${lawd}&months=${idx.map(ym)}${saved?"&saved=1":""}`,{headers:{Authorization:"Bearer "+PUB}});j=await r.json()}catch{throw new E("NETWORK")}
   if(!r.ok||!j.months)throw new E(j.error||"SERVER");
-  for(const i of idx){const rows=j.months[ym(i)];if(rows){const v={t:Date.now(),rows};mem.set(lawd+ym(i),v);dbPut(lawd+ym(i),v)}}
+  for(const i of idx){const rows=j.months[ym(i)];if(rows){let t=j.times?.[ym(i)]??Date.now();
+    // 서버가 아직 새것으로 본 달은 기기 시계가 조금 달라도 다시 묻지 않는다
+    if(!saved&&!j.errors?.[ym(i)])t=Math.max(t,Date.now()-ttl(i)+6e5);const v={t,rows};mem.set(lawd+ym(i),v);dbPut(lawd+ym(i),v)}}
   const bad=Object.values(j.errors||{});if(bad.length)throw new E(bad[0]);
 }
 async function load(lawd,from,to,onp){
@@ -184,6 +187,8 @@ async function load(lawd,from,to,onp){
   const cold=all.filter(i=>!mem.has(lawd+ym(i)));
   (await dbGet(cold.map(i=>lawd+ym(i)))).forEach((v,k)=>{if(v)mem.set(lawd+ym(cold[k]),v)});
   const left=()=>all.filter(i=>!fresh(mem.get(lawd+ym(i)),i)),total=left().length;let err=null;onp?.(0,total);
+  // 다른 기기에서 이미 받아 서버에 보관된 달을 먼저 한꺼번에 가져온다
+  {const n=left();for(let i=0;i<n.length;i+=60){try{await fetchBatch(lawd,n.slice(i,i+60),true)}catch{}onp?.(total-left().length)}}
   // 6개월씩 차례로 받고, 거절된 달은 쉬었다가 다시 받는다
   for(let round=0;round<5;round++){
     const need=left();if(!need.length)return;
@@ -232,7 +237,7 @@ async function refresh(){
   const ls=[...new Set(S.items.map(i=>i.lawd))],P={};
   let last=0;const show=()=>{if(id!==runId)return;
     if(Date.now()-last>2500&&!document.activeElement?.matches("select")){last=Date.now();resolve();render()}
-    let d=0,t=0;for(const l in P){d+=P[l][0];t+=P[l][1]}if(t&&d<t)status(`실거래가 불러오는 중 ${d}/${t}개월 (${ls.map(l=>RN[l]?.n||l).join(", ")}). 처음 한 번만 오래 걸리고, 다 받을 때까지 상승률이 계속 바뀝니다.`,d/t)};
+    let d=0,t=0;for(const l in P){d+=P[l][0];t+=P[l][1]}if(t&&d<t)status(`실거래가 불러오는 중 ${d}/${t}개월 (${ls.map(l=>RN[l]?.n||l).join(", ")}). 한 번 받은 거래는 서버에 보관됩니다. 다 받을 때까지 상승률이 계속 바뀝니다.`,d/t)};
   await Promise.all(ls.map(l=>load(l,S.from,S.to,(d,t)=>{P[l]=[d,t??P[l][1]];show()}).catch(e=>{errCode=e.message})));
   if(id!==runId)return;
   loading=false;resolve();render();
