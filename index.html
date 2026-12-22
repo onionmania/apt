@@ -165,7 +165,8 @@ const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
 let focus=null,limit=30;
 /* ---------- 데이터 ---------- */
 const mem=new Map();let dbp=null;
-const idb=()=>dbp??=new Promise(r=>{try{const q=indexedDB.open("apt-trades-2",1);q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+// 주소 끝에 #fresh 를 붙이면 이 기기의 저장분을 쓰지 않는다(새 기기처럼 확인할 때)
+const idb=()=>dbp??=location.hash==="#fresh"?Promise.resolve(null):new Promise(r=>{try{const q=indexedDB.open("apt-trades-2",1);q.onupgradeneeded=()=>q.result.createObjectStore("m");q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
 async function dbGet(keys){const d=await idb();if(!d)return[];return new Promise(r=>{const st=d.transaction("m").objectStore("m"),o=[];let n=keys.length;if(!n)r(o);keys.forEach((k,i)=>{const q=st.get(k);q.onsuccess=()=>{o[i]=q.result;--n||r(o)};q.onerror=()=>{--n||r(o)}})})}
 async function dbPut(k,v){const d=await idb();if(d)try{d.transaction("m","readwrite").objectStore("m").put(v,k)}catch{}}
 const ttl=i=>NOW-i<3?6*36e5:NOW-i<13?7*864e5:180*864e5;
