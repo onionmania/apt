@@ -226,16 +226,16 @@ function resolve(){
   }
   save();
 }
-let runId=0,errCode=null;
+let runId=0,errCode=null,loading=false;
 async function refresh(){
-  const id=++runId;errCode=null;render();
+  const id=++runId;errCode=null;loading=true;render();
   const ls=[...new Set(S.items.map(i=>i.lawd))],P={};
   let last=0;const show=()=>{if(id!==runId)return;
     if(Date.now()-last>2500&&!document.activeElement?.matches("select")){last=Date.now();resolve();render()}
     let d=0,t=0;for(const l in P){d+=P[l][0];t+=P[l][1]}if(t&&d<t)status(`실거래가 불러오는 중 ${d}/${t}개월 (${ls.map(l=>RN[l]?.n||l).join(", ")}). 처음 한 번만 오래 걸리고, 다 받을 때까지 상승률이 계속 바뀝니다.`,d/t)};
   await Promise.all(ls.map(l=>load(l,S.from,S.to,(d,t)=>{P[l]=[d,t??P[l][1]];show()}).catch(e=>{errCode=e.message})));
   if(id!==runId)return;
-  resolve();render();
+  loading=false;resolve();render();
   errCode?status(msg(errCode)+" 빠진 달이 있어 아래 상승률은 아직 정확하지 않습니다.",null,true):status(null);
 }
 function status(t,p,retry){const s=$("status");s.hidden=!t;s.textContent="";if(!t)return;s.append(el("div","",t));
@@ -289,7 +289,7 @@ function cards(){
     if(d.f){li.append(el("div","r3",`${eok(d.f.v)} → ${eok(d.l.v)}`));
       li.append(el("div","r4",[`${bName(d.f.b)}~${bName(d.l.b)}`,d.cagr!=null?`연평균 ${pct(d.cagr)}`:null].filter(Boolean).join(" · ")));
       li.append(el("div","r4",[d.peak===d.l?"마지막 가격이 기간 중 최고":`고점 대비 ${pct(d.l.v/d.peak.v-1)}`,`거래 ${d.n}건`].join(" · ")))}
-    else li.append(el("div","r4",d.c?"이 기간에 이 평형 거래가 없습니다":$("status").hidden&&!errCode?(it.key?"이 기간에 거래가 없습니다":"단지를 찾지 못했습니다"):"거래를 불러오면 표시됩니다"));
+    else li.append(el("div","r4",d.c?"이 기간에 이 평형 거래가 없습니다":!loading&&!errCode?(it.key?"이 기간에 거래가 없습니다":"단지를 찾지 못했습니다"):"거래를 불러오면 표시됩니다"));
     if(it.umd){const t=[it.umd,it.year?it.year+"년 준공":null].filter(Boolean).join(" · ");li.append(el("div","r4",t))}
     if(it.find&&it.alt){const b=el("button","same",`비슷한 이름 ${it.alt}곳 더 보기`);b.onclick=()=>openDlg(it.lawd,it.find.replace(/^(구로|광명|철산)/,""));li.append(b)}
     ul.append(li)}
