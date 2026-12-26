@@ -6,6 +6,12 @@
 <title>아파트 실거래가 비교</title>
 <meta name="description" content="관심 단지의 매매 실거래가와 상승률을 한눈에 비교합니다.">
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="실거래가">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23191919'/><path d='M7 22l6-7 5 4 7-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -17,7 +23,13 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--page);color:var(--ink);font:400 15px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all;-webkit-text-size-adjust:100%}
 main{max-width:1080px;margin:0 auto;padding:20px 16px calc(56px + env(safe-area-inset-bottom))}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:16px}
+.hb{display:flex;gap:6px;margin-left:auto}
+@media(max-width:480px){h1{font-size:19px!important}.hb button{padding:0 11px;font-size:14px}}
+.types{display:flex;align-items:center;gap:10px;width:100%}
+.types span{color:var(--sub)}
+.types .seg button{min-width:74px}
+@media(max-width:480px){.types .seg{flex:1}.types .seg button{flex:1;min-width:0}}
 h1{font-size:22px;font-weight:750;letter-spacing:-.02em;margin:0}
 h2{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0}
 button,select,input{font:inherit;color:inherit}
@@ -31,7 +43,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-v
 .range{display:flex;align-items:center;gap:6px;color:var(--sub)}
 select,input[type=text],input[type=search]{background:var(--btn);border:0;border-radius:10px;min-height:40px;padding:0 10px;max-width:100%}
 .range select{color:var(--ink);padding:0 6px}
-@media(max-width:480px){.range{width:100%;gap:3px;font-size:13px;justify-content:space-between}.range select{padding:0 1px;font-size:14px}}
+@media(max-width:480px){.range{width:100%;gap:3px;font-size:13px;justify-content:space-between;flex-wrap:wrap}.range select{padding:0 1px;font-size:14px}}
 label.chk{display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
 label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 .status{border-radius:12px;background:var(--card);padding:12px 14px;margin-bottom:16px}
@@ -56,11 +68,15 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 .r3{font-size:14px}
 .r4{color:var(--sub);font-size:13px}
 .same{background:none;padding:0;min-height:30px;font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--sub);font-weight:500}
-#legend{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-#legend button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 10px;font-size:14px;background:var(--card);border:2px solid transparent;max-width:100%}
+#legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:12px}
+@media(max-width:600px){#legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#legend button{display:grid;grid-template-columns:10px minmax(0,1fr);align-content:center;column-gap:7px;min-width:0;min-height:52px;padding:6px 8px;text-align:left;font-size:13.5px;line-height:1.35;background:var(--card);border:2px solid transparent}
+#legend .key{width:10px;grid-row:1;align-self:center}
+#legend .v{grid-column:2;font-size:15px;font-weight:750}
+#legend .v.none{color:var(--sub);font-size:13px;font-weight:500}
 #legend button[aria-pressed=true]{border-color:var(--c)}
 #legend.f button[aria-pressed=false]{opacity:.55}
-#legend .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#legend .n{min-width:0;overflow-wrap:anywhere}
 .chart{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart text{fill:var(--sub);font-size:12px}
@@ -82,7 +98,18 @@ dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width
 dialog[open]{display:flex}
 dialog::backdrop{background:#0007}
 dialog select,dialog input{width:100%}
-#found{overflow:auto;margin:0;padding:0;list-style:none;min-height:180px}
+dialog>select,dialog>input,dialog>.ph,dialog>.note,dialog>p{flex:none}
+#dongs{flex:none;display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto;padding:2px}
+#dongs:empty{display:none}
+#dongs button{min-height:36px;padding:0 11px;font-size:14px}
+#dongs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#dongs small{font-weight:400;opacity:.65;margin-left:4px}
+.ask{width:min(340px,calc(100vw - 40px));gap:14px}
+.ask p{margin:0}
+.acts{display:flex;gap:8px}
+.acts button{flex:1;min-height:46px}
+.danger{background:var(--up);color:var(--card)}
+#found{flex:1;overflow:auto;margin:0;padding:0;list-style:none;min-height:180px}
 #found button{width:100%;background:none;text-align:left;padding:10px 4px;border-radius:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
 #found button:disabled{opacity:.5;cursor:default}
 #found small{display:block;color:var(--sub);font-weight:400;font-size:13px}
@@ -95,8 +122,9 @@ footer p{margin:0 0 6px}
 </head>
 <body>
 <main>
-<header><h1>아파트 실거래가 비교</h1><button class="primary" id="add">단지 추가</button></header>
+<header><h1>아파트 실거래가 비교</h1><div class="hb"><button id="install" hidden>앱 설치</button><button class="primary" id="add">단지 추가</button></div></header>
 <div class="filters">
+  <div class="types"><span>평형</span><div class="seg" id="types" role="group" aria-label="모든 단지 평형"></div></div>
   <div class="seg wide" id="presets" role="group" aria-label="기간"></div>
   <div class="range"><select id="y1" aria-label="시작 연도"></select><select id="m1" aria-label="시작 월"></select>부터<select id="y2" aria-label="끝 연도"></select><select id="m2" aria-label="끝 월"></select>까지</div>
   <div class="seg" id="units" role="group" aria-label="묶는 단위"></div>
@@ -116,9 +144,20 @@ footer p{margin:0 0 6px}
 <dialog id="dlg" aria-labelledby="dlgt">
   <div class="ph"><h2 id="dlgt">단지 추가</h2><button class="x" id="close" aria-label="닫기">×</button></div>
   <select id="region" aria-label="시군구"></select>
+  <div id="dongs" role="group" aria-label="동 고르기"></div>
   <input type="search" id="q" placeholder="단지 이름이나 동 이름" aria-label="단지 검색" autocomplete="off">
   <p class="note" id="fs" role="status"></p>
   <ul id="found"></ul>
+</dialog>
+<dialog id="ask" class="ask" aria-labelledby="askt">
+  <h2 id="askt">목록에서 뺄까요?</h2>
+  <p id="askm"></p>
+  <div class="acts"><button id="askno" autofocus>취소</button><button class="danger" id="askyes">빼기</button></div>
+</dialog>
+<dialog id="how" class="ask" aria-labelledby="howt">
+  <h2 id="howt">앱으로 설치하기</h2>
+  <p id="howm"></p>
+  <div class="acts"><button class="primary" id="howok">확인</button></div>
 </dialog>
 <script>
 "use strict";
@@ -248,16 +287,25 @@ function status(t,p,retry){const s=$("status");s.hidden=!t;s.textContent="";if(!
   if(p!=null){const b=el("div","bar"),i=el("i");i.style.width=Math.max(4,p*100)+"%";b.append(i);s.append(b)}
   if(retry){const b=el("button","","다시 불러오기");b.onclick=refresh;s.append(b)}}
 /* ---------- 계산 ---------- */
-const label=it=>it.name+(it.area!=null?" "+it.area+"㎡":"");
+const label=d=>d.it.name+(d.area!=null?" "+d.area+"㎡":"");
+// 대표 타입(전용면적 범위). 범위 안에서 거래가 가장 많은 면적을 고른다.
+const TYPES={59:[56,62],84:[81,86]};
+function areaFor(c,it){
+  if(!TYPES[S.type])return it.area;
+  if(!c)return null;const[lo,hi]=TYPES[S.type];
+  const m=areasOf(c).filter(a=>a[0]>=lo&&a[0]<=hi).sort((a,b)=>b[1]-a[1]);
+  return m.length?m[0][0]:null;
+}
 const bName=b=>S.unit===1?ymd(b):S.unit===3?`${Math.floor(b/12)}년 ${b%12/3+1}분기`:Math.floor(b/12)+"년";
 function series(){
   return S.items.map(it=>{
     const c=it.key&&IDX[it.lawd]?.get(it.key);
-    const rows=c?c.rows.filter(r=>{const m=mi(r[6]);return Math.floor(r[5])===it.area&&m>=S.from&&m<=S.to}).sort((a,b)=>a[6]<b[6]?-1:1):[];
+    const area=areaFor(c,it);
+    const rows=c?c.rows.filter(r=>{const m=mi(r[6]);return Math.floor(r[5])===area&&m>=S.from&&m<=S.to}).sort((a,b)=>a[6]<b[6]?-1:1):[];
     const g=new Map();
     for(const r of rows){if(S.direct&&r[10])continue;const m=mi(r[6]),b=m-m%S.unit;(g.get(b)||g.set(b,[]).get(b)).push(r[7])}
     const pts=[...g].map(([b,a])=>({b,x:b+S.unit/2,v:med(a),n:a.length}));
-    const o={it,c,rows,pts,color:`var(--s${it.slot})`};
+    const o={it,c,area,rows,pts,color:`var(--s${it.slot})`};
     if(pts.length){const f=pts[0],l=pts.at(-1);o.f=f;o.l=l;o.rate=l.v/f.v-1;const y=(l.b-f.b)/12;o.cagr=y>=1?Math.pow(l.v/f.v,1/y)-1:null;
       o.peak=pts.reduce((a,p)=>p.v>a.v?p:a);o.n=pts.reduce((a,p)=>a+p.n,0);for(const p of pts)p.r=p.v/f.v-1}
     return o});
@@ -268,6 +316,7 @@ function render(){
   D=series();if(focus!=null&&!D.some(d=>d.it.slot===focus))focus=null;
   const un={1:"월별",3:"분기별",12:"연도별"}[S.unit];$("n1").textContent=un+" 중간값";
   document.querySelectorAll("#presets button").forEach(b=>b.setAttribute("aria-pressed",String(S.preset)===b.dataset.v));
+  document.querySelectorAll("#types button").forEach(b=>b.setAttribute("aria-pressed",String(S.type||0)===b.dataset.v));
   document.querySelectorAll("#units button").forEach(b=>b.setAttribute("aria-pressed",String(S.unit)===b.dataset.v));
   $("y1").value=Math.floor(S.from/12);$("m1").value=S.from%12;$("y2").value=Math.floor(S.to/12);$("m2").value=S.to%12;$("direct").checked=S.direct;
   $("add").disabled=S.items.length>=8;$("add").textContent=S.items.length>=8?"최대 8곳":"단지 추가";
@@ -277,25 +326,28 @@ function setFocus(s){focus=focus===s?null:s;limit=30;render()}
 function cards(){
   const lg=$("legend");lg.textContent="";lg.className=focus!=null?"f":"";
   for(const d of D){const b=el("button");b.style.setProperty("--c",d.color);b.setAttribute("aria-pressed",focus===d.it.slot);b.append(el("i","key"),el("span","n",d.it.name));
-    if(d.rate!=null)b.append(el("span",sgn(d.rate),pct(d.rate)));b.onclick=()=>setFocus(d.it.slot);lg.append(b)}
+    const none=d.c&&d.area==null;
+    b.append(d.rate!=null?el("span","v "+sgn(d.rate),pct(d.rate)):el("span","v none",none?S.type+"타입 없음":"–"));b.onclick=()=>setFocus(d.it.slot);lg.append(b)}
   const ul=$("cards");ul.textContent="";
   for(const d of [...D].sort((a,b)=>(b.rate??-9)-(a.rate??-9))){
     const{it}=d,li=el("li",focus===it.slot?"on":focus!=null?"dim":"");li.style.setProperty("--c",d.color);
     li.onclick=e=>{if(!e.target.closest("select,.x,.same"))setFocus(it.slot)};
     const r1=el("div","r1"),nm=el("button","nm",it.name);nm.title=it.name;nm.setAttribute("aria-pressed",focus===it.slot);
-    const x=el("button","x","×");x.setAttribute("aria-label",it.name+" 빼기");x.onclick=()=>{S.items=S.items.filter(i=>i!==it);save();render()};
+    const x=el("button","x","×");x.setAttribute("aria-label",it.name+" 빼기");x.onclick=()=>askRemove(it);
     r1.append(el("i","key"),nm,x);li.append(r1);
     const r2=el("div","r2");
     r2.append(el("div","rate "+sgn(d.rate),d.rate!=null?pct(d.rate):"–"));
     if(d.c){const s=el("select");s.setAttribute("aria-label",it.name+" 평형");
-      const ar=areasOf(d.c);if(!ar.some(a=>a[0]===it.area))ar.push([it.area,0]);
-      for(const[a,n]of ar){const o=el("option","",`${a}㎡ (약 ${pyeong(a)}평형)`);o.value=a;o.selected=a===it.area;s.append(o)}
-      s.onchange=()=>{it.area=+s.value;save();render()};r2.append(s)}
+      const ar=areasOf(d.c);if(d.area!=null&&!ar.some(a=>a[0]===d.area))ar.push([d.area,0]);
+      if(d.area==null){const o=el("option","",S.type+"타입 없음");o.disabled=o.selected=true;s.append(o)}
+      for(const[a,n]of ar){const o=el("option","",`${a}㎡ (약 ${pyeong(a)}평형)`);o.value=a;o.selected=a===d.area;s.append(o)}
+      // 하나만 바꾸면 "단지별"로 전환하고, 나머지는 지금 보이는 평형을 유지한다
+      s.onchange=()=>{const v=+s.value;if(S.type){for(const o of D)if(o.area!=null)o.it.area=o.area;S.type=null}it.area=v;save();render()};r2.append(s)}
     li.append(r2);
     if(d.f){li.append(el("div","r3",`${eok(d.f.v)} → ${eok(d.l.v)}`));
       li.append(el("div","r4",[`${bName(d.f.b)}~${bName(d.l.b)}`,d.cagr!=null?`연평균 ${pct(d.cagr)}`:null].filter(Boolean).join(" · ")));
       li.append(el("div","r4",[d.peak===d.l?"마지막 가격이 기간 중 최고":`고점 대비 ${pct(d.l.v/d.peak.v-1)}`,`거래 ${d.n}건`].join(" · ")))}
-    else li.append(el("div","r4",d.c?"이 기간에 이 평형 거래가 없습니다":!loading&&!errCode?(it.key?"이 기간에 거래가 없습니다":"단지를 찾지 못했습니다"):"거래를 불러오면 표시됩니다"));
+    else li.append(el("div","r4",d.c?(d.area==null?`이 단지에는 ${S.type}타입 거래가 없습니다`:"이 기간에 이 평형 거래가 없습니다"):!loading&&!errCode?(it.key?"이 기간에 거래가 없습니다":"단지를 찾지 못했습니다"):"거래를 불러오면 표시됩니다"));
     if(it.umd){const t=[it.umd,it.year?it.year+"년 준공":null].filter(Boolean).join(" · ");li.append(el("div","r4",t))}
     if(it.find&&it.alt){const b=el("button","same",`비슷한 이름 ${it.alt}곳 더 보기`);b.onclick=()=>openDlg(it.lawd,it.find.replace(/^(구로|광명|철산)/,""));li.append(b)}
     ul.append(li)}
@@ -331,7 +383,7 @@ function chart(box,kind){
   const bucket=b=>{const px=X(Math.min(Math.max(b+S.unit/2,x0),x1));cross.setAttribute("x1",px);cross.setAttribute("x2",px);cross.setAttribute("visibility","visible");ring.setAttribute("visibility","hidden");
     tip.textContent="";tip.append(el("div","t",bName(b)));
     for(const o of act.filter(d=>focus==null||d.it.slot===focus).map(d=>({d,p:d.pts.find(p=>p.b===b)})).filter(o=>o.p).sort((a,c)=>c.p[kind]-a.p[kind])){
-      const r=el("div","row");r.style.setProperty("--c",o.d.color);r.append(el("i"),el("b","",price?eok(o.p.v):pct(o.p.r)),el("span","",`${label(o.d.it)}${price?` · ${o.p.n}건`:""}`));tip.append(r)}
+      const r=el("div","row");r.style.setProperty("--c",o.d.color);r.append(el("i"),el("b","",price?eok(o.p.v):pct(o.p.r)),el("span","",`${label(o.d)}${price?` · ${o.p.n}건`:""}`));tip.append(r)}
     place(px)};
   const move=e=>{const q=s.getBoundingClientRect(),px=(e.clientX-q.left)*W/q.width,py=(e.clientY-q.top)*H/q.height;
     if(price&&focus!=null){let bd=16,b=null;for(const o of dots){const k=Math.hypot(o.px-px,o.py-py);if(k<bd){bd=k;b=o}}
@@ -343,25 +395,32 @@ function chart(box,kind){
 }
 function deals(){
   const box=$("dt");box.textContent="";const f=focus!=null?D.filter(d=>d.it.slot===focus):D;
-  $("dh").textContent=focus!=null?label(f[0].it)+" 거래 내역":"거래 내역";
+  $("dh").textContent=focus!=null?label(f[0])+" 거래 내역":"거래 내역";
   const all=f.flatMap(d=>d.rows.map(r=>({d,r}))).sort((a,b)=>a.r[6]<b.r[6]?1:-1);$("dn").textContent=all.length?all.length.toLocaleString()+"건":"";
   if(!all.length){box.append(el("div","empty","이 기간의 거래가 없습니다"));return}
   const t=el("table"),h=el("tr");for(const x of["계약일 · 단지","층","매매가"])h.append(el("th","",x));const th=el("thead");th.append(h);const tb=el("tbody");
-  for(const{d,r}of all.slice(0,limit)){const tr=el("tr"),a=el("td","",r[6].replaceAll("-",".")+" ");a.append(el("small","",label(d.it)));const p=el("td","",won(r[7]));if(r[10])p.append(" ",el("small","","직거래"));tr.append(a,el("td","",r[8]+"층"),p);tb.append(tr)}
+  for(const{d,r}of all.slice(0,limit)){const tr=el("tr"),a=el("td","",r[6].replaceAll("-",".")+" ");a.append(el("small","",label(d)));const p=el("td","",won(r[7]));if(r[10])p.append(" ",el("small","","직거래"));tr.append(a,el("td","",r[8]+"층"),p);tb.append(tr)}
   t.append(th,tb);box.append(t);
   if(all.length>limit){const b=el("button","more",`더 보기 (${(all.length-limit).toLocaleString()}건 남음)`);b.onclick=()=>{limit+=50;deals()};box.append(b)}
 }
 /* ---------- 단지 추가 ---------- */
-let dl=null,dtok=0;
-async function openDlg(lawd,q=""){if(lawd)$("region").value=lawd;$("q").value=q;if(!$("dlg").open)$("dlg").showModal();await regionLoad()}
+let dl=null,dtok=0,dong=null;
+function dongs(){
+  const box=$("dongs");box.textContent="";if(!dl||!dl.length)return;
+  const m=new Map();for(const c of dl)m.set(c.umd,(m.get(c.umd)||0)+1);
+  for(const[v,n]of[[null,dl.length],...[...m].sort((a,b)=>a[0].localeCompare(b[0],"ko"))]){
+    const b=el("button","",v??"전체");b.type="button";b.append(el("small","",n));b.setAttribute("aria-pressed",dong===v);
+    b.onclick=()=>{dong=v;for(const x of box.children)x.setAttribute("aria-pressed",x===b);found();$("found").scrollTop=0};box.append(b)}
+}
+async function openDlg(lawd,q=""){if(lawd)$("region").value=lawd;$("q").value=q;dong=null;if(!$("dlg").open)$("dlg").showModal();await regionLoad()}
 async function regionLoad(){
-  const l=$("region").value,t=++dtok;dl=null;$("found").textContent="";$("fs").textContent="최근 3년 거래에서 단지를 찾는 중";let er=null;
+  const l=$("region").value,t=++dtok;dl=null;$("dongs").textContent="";$("found").textContent="";$("fs").textContent="최근 3년 거래에서 단지를 찾는 중";let er=null;
   try{await load(l,NOW-35,NOW,(d,n)=>{if(t===dtok&&n==null)$("fs").textContent=`최근 3년 거래에서 단지를 찾는 중 (${d})`})}catch(e){er=e.message}
-  if(t!==dtok)return;dl=[...index(l).values()].sort((a,b)=>b.rows.length-a.rows.length);found(er);
+  if(t!==dtok)return;dl=[...index(l).values()].sort((a,b)=>b.rows.length-a.rows.length);dongs();found(er);
 }
 function found(er){
   if(!dl)return;const q=norm($("q").value),ul=$("found"),l=$("region").value;ul.textContent="";
-  const m=dl.filter(c=>!q||norm(c.name).includes(q)||c.umd.includes(q));
+  const m=dl.filter(c=>(dong==null||c.umd===dong)&&(!q||norm(c.name).includes(q)||c.umd.includes(q)));
   $("fs").textContent=er?msg(er):m.length?`${m.length}곳 · 거래 많은 순`:"맞는 단지가 없습니다. 이름 일부만 넣어 보세요.";
   for(const c of m.slice(0,80)){const li=el("li"),b=el("button"),w=el("span","",c.name);w.append(el("small","",`${c.umd}${c.year?` · ${c.year}년 준공`:""}`));b.append(w,el("em","",`거래 ${c.rows.length}건`));
     b.onclick=()=>pick(l,c);li.append(b);ul.append(li)}
@@ -369,6 +428,7 @@ function found(er){
 function pick(l,c){
   if(S.items.length>=8){$("fs").textContent="최대 8곳까지 비교할 수 있습니다. 목록에서 하나를 먼저 빼 주세요.";return}
   const used=new Set(S.items.map(i=>i.slot));let slot=0;while(used.has(slot))slot++;
+  if(S.type&&S.items.some(i=>i.key===c.key)){$("fs").textContent="이미 목록에 있는 단지입니다. 다른 평형과 비교하려면 위의 평형을 '단지별'로 바꿔 주세요.";return}
   // 같은 단지를 다시 고르면 아직 안 고른 평형으로 넣는다
   const taken=S.items.filter(i=>i.key===c.key).map(i=>i.area),rest=areasOf(c).filter(a=>!taken.includes(a[0])).sort((a,b)=>b[1]-a[1]);
   if(taken.length&&!rest.length){$("fs").textContent="이 단지의 모든 평형이 이미 목록에 있습니다.";return}
@@ -376,6 +436,28 @@ function pick(l,c){
 }
 /* ---------- 시작 ---------- */
 for(const[v,t]of[[12,"1년"],[36,"3년"],[60,"5년"],[120,"10년"],["all","전체"]]){const b=el("button","",t);b.dataset.v=v;b.onclick=()=>{S.preset=v;S.to=NOW;S.from=v==="all"?FIRST:NOW-v+1;limit=30;save();refresh()};$("presets").append(b)}
+for(const[v,t]of[[59,"59타입"],[84,"84타입"],[0,"단지별"]]){const b=el("button","",t);b.dataset.v=v;b.onclick=()=>{S.type=v||null;limit=30;save();render()};$("types").append(b)}
+let doomed=null;
+function askRemove(it){doomed=it;$("askm").textContent=`'${it.name}' 단지를 비교 목록에서 뺍니다.`;$("ask").showModal()}
+$("askno").onclick=()=>$("ask").close();
+$("askyes").onclick=()=>{S.items=S.items.filter(i=>i!==doomed);save();$("ask").close();render()};
+$("ask").onclick=e=>{if(e.target===$("ask"))$("ask").close()};
+/* 앱 설치 */
+let prompt_=null;
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+$("install").hidden=standalone;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;$("install").hidden=false});
+addEventListener("appinstalled",()=>{$("install").hidden=true});
+$("install").onclick=async()=>{
+  if(prompt_){const p=prompt_;prompt_=null;p.prompt();return}
+  const u=navigator.userAgent;
+  $("howm").textContent=/iPhone|iPad/.test(u)?"Safari 아래쪽의 공유 버튼을 누른 뒤 '홈 화면에 추가'를 고르세요."
+    :/SamsungBrowser/.test(u)?"삼성 인터넷 메뉴(≡)에서 '현재 페이지 추가' → '홈 화면'을 고르세요."
+    :/Android/.test(u)?"Chrome 오른쪽 위 메뉴(⋮)에서 '앱 설치' 또는 '홈 화면에 추가'를 고르세요."
+    :"Chrome이나 Edge 주소창 오른쪽의 설치 아이콘, 또는 메뉴의 '앱 설치'를 눌러 주세요.";
+  $("how").showModal()};
+$("howok").onclick=()=>$("how").close();
+if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 for(const[v,t]of[[1,"월"],[3,"분기"],[12,"년"]]){const b=el("button","",t);b.dataset.v=v;b.onclick=()=>{S.unit=v;save();render()};$("units").append(b)}
 for(const y of["y1","y2"])for(let i=Math.floor(NOW/12);i>=2006;i--){const o=el("option","",i+"년");o.value=i;$(y).append(o)}
 for(const m of["m1","m2"])for(let i=0;i<12;i++){const o=el("option","",i+1+"월");o.value=i;$(m).append(o)}
