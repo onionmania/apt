@@ -94,26 +94,32 @@ th:first-child,td:first-child{text-align:left}
 td:not(:first-child){white-space:nowrap}
 td small{color:var(--sub);font-size:12px}
 .more{width:100%;margin-top:12px}
-dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:min(720px,86dvh);padding:16px;flex-direction:column;gap:10px}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:min(760px,92dvh);padding:16px;flex-direction:column;gap:10px}
 dialog[open]{display:flex}
 dialog::backdrop{background:#0007}
 dialog select,dialog input{width:100%}
 dialog>select,dialog>input,dialog>.ph,dialog>.note,dialog>p{flex:none}
-#dongs{flex:none;display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto;padding:2px}
+#dongs{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:48px;gap:6px;max-height:156px;overflow:auto}
 #dongs:empty{display:none}
-#dongs button{min-height:36px;padding:0 11px;font-size:14px}
+#dongs button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:48px;min-height:0;padding:0 2px;font-size:13.5px;line-height:1.25;overflow:hidden}
+#dongs span{max-width:100%;overflow-wrap:anywhere;text-align:center}
+#dongs small{font-size:11px;font-weight:400;opacity:.65}
 #dongs button[aria-pressed=true]{background:var(--ink);color:var(--card)}
-#dongs small{font-weight:400;opacity:.65;margin-left:4px}
 .ask{width:min(340px,calc(100vw - 40px));gap:14px}
 .ask p{margin:0}
 .acts{display:flex;gap:8px}
 .acts button{flex:1;min-height:46px}
 .danger{background:var(--up);color:var(--card)}
-#found{flex:1;overflow:auto;margin:0;padding:0;list-style:none;min-height:180px}
-#found button{width:100%;background:none;text-align:left;padding:10px 4px;border-radius:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
-#found button:disabled{opacity:.5;cursor:default}
+#found{flex:1;overflow:auto;margin:0;padding:0;list-style:none;min-height:120px}
+#found li{display:flex;align-items:center;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line);font-weight:600}
+#found .info{flex:1;min-width:0}
 #found small{display:block;color:var(--sub);font-weight:400;font-size:13px}
-#found em{font-style:normal;color:var(--sub);font-weight:400;font-size:13px;white-space:nowrap}
+#found .plus{flex:none;width:64px;min-height:40px;padding:0;font-size:22px;font-weight:500;line-height:1}
+#found .plus:disabled{opacity:.4;cursor:default}
+#found .added{flex:none;width:64px;text-align:center;font-size:13px;font-weight:700;color:var(--s0)}
+#sort{flex:none}
+#sort button{flex:1;padding:0 4px;font-size:14px}
+#done{flex:none;min-height:46px}
 footer{color:var(--sub);font-size:13px}
 footer p{margin:0 0 6px}
 @media(max-width:480px){.seg.wide{width:100%}.seg.wide button{flex:1;padding:0}.panel{padding:14px 12px}}
@@ -146,8 +152,10 @@ footer p{margin:0 0 6px}
   <select id="region" aria-label="시군구"></select>
   <div id="dongs" role="group" aria-label="동 고르기"></div>
   <input type="search" id="q" placeholder="단지 이름이나 동 이름" aria-label="단지 검색" autocomplete="off">
+  <div class="seg" id="sort" role="group" aria-label="정렬"></div>
   <p class="note" id="fs" role="status"></p>
   <ul id="found"></ul>
+  <button class="primary" id="done">완료</button>
 </dialog>
 <dialog id="ask" class="ask" aria-labelledby="askt">
   <h2 id="askt">목록에서 뺄까요?</h2>
@@ -404,35 +412,38 @@ function deals(){
   if(all.length>limit){const b=el("button","more",`더 보기 (${(all.length-limit).toLocaleString()}건 남음)`);b.onclick=()=>{limit+=50;deals()};box.append(b)}
 }
 /* ---------- 단지 추가 ---------- */
-let dl=null,dtok=0,dong=null;
+let dl=null,dtok=0,dong=null,dirty=false;
+const SORTS={n:(a,b)=>b.rows.length-a.rows.length,new:(a,b)=>(b.year||0)-(a.year||0),old:(a,b)=>(a.year||9999)-(b.year||9999)};
 function dongs(){
   const box=$("dongs");box.textContent="";if(!dl||!dl.length)return;
   const m=new Map();for(const c of dl)m.set(c.umd,(m.get(c.umd)||0)+1);
   for(const[v,n]of[[null,dl.length],...[...m].sort((a,b)=>a[0].localeCompare(b[0],"ko"))]){
-    const b=el("button","",v??"전체");b.type="button";b.append(el("small","",n));b.setAttribute("aria-pressed",dong===v);
+    const b=el("button");b.type="button";b.append(el("span","",v??"전체"),el("small","",n));b.setAttribute("aria-pressed",dong===v);
     b.onclick=()=>{dong=v;for(const x of box.children)x.setAttribute("aria-pressed",x===b);found();$("found").scrollTop=0};box.append(b)}
 }
 async function openDlg(lawd,q=""){if(lawd)$("region").value=lawd;$("q").value=q;dong=null;if(!$("dlg").open)$("dlg").showModal();await regionLoad()}
 async function regionLoad(){
   const l=$("region").value,t=++dtok;dl=null;$("dongs").textContent="";$("found").textContent="";$("fs").textContent="최근 3년 거래에서 단지를 찾는 중";let er=null;
   try{await load(l,NOW-35,NOW,(d,n)=>{if(t===dtok&&n==null)$("fs").textContent=`최근 3년 거래에서 단지를 찾는 중 (${d})`})}catch(e){er=e.message}
-  if(t!==dtok)return;dl=[...index(l).values()].sort((a,b)=>b.rows.length-a.rows.length);dongs();found(er);
+  if(t!==dtok)return;resolve();dl=[...index(l).values()].sort(SORTS.n);dongs();found(er);
 }
 function found(er){
-  if(!dl)return;const q=norm($("q").value),ul=$("found"),l=$("region").value;ul.textContent="";
-  const m=dl.filter(c=>(dong==null||c.umd===dong)&&(!q||norm(c.name).includes(q)||c.umd.includes(q)));
-  $("fs").textContent=er?msg(er):m.length?`${m.length}곳 · 거래 많은 순`:"맞는 단지가 없습니다. 이름 일부만 넣어 보세요.";
-  for(const c of m.slice(0,80)){const li=el("li"),b=el("button"),w=el("span","",c.name);w.append(el("small","",`${c.umd}${c.year?` · ${c.year}년 준공`:""}`));b.append(w,el("em","",`거래 ${c.rows.length}건`));
-    b.onclick=()=>pick(l,c);li.append(b);ul.append(li)}
+  const n=S.items.length;$("done").textContent=`완료 (${n}/8곳 선택)`;
+  const sort=SORTS[S.sort]?S.sort:"n";for(const b of $("sort").children)b.setAttribute("aria-pressed",b.dataset.v===sort);
+  if(!dl)return;const q=norm($("q").value),ul=$("found"),l=$("region").value,top=ul.scrollTop;ul.textContent="";
+  const m=dl.filter(c=>(dong==null||c.umd===dong)&&(!q||norm(c.name).includes(q)||c.umd.includes(q))).sort((a,b)=>SORTS[sort](a,b)||SORTS.n(a,b));
+  $("fs").textContent=er?msg(er):!m.length?"맞는 단지가 없습니다. 이름 일부만 넣어 보세요.":n>=8?"8곳을 모두 골랐습니다. 더 넣으려면 목록에서 하나를 빼 주세요.":`${m.length}곳`;
+  for(const c of m.slice(0,80)){const li=el("li"),w=el("div","info",c.name);w.append(el("small","",[c.umd,c.year?c.year+"년 준공":null,`거래 ${c.rows.length}건`].filter(Boolean).join(" · ")));li.append(w);
+    if(S.items.some(i=>i.lawd===l&&i.key===c.key))li.append(el("span","added","✓ 추가됨"));
+    else{const b=el("button","plus","+");b.type="button";b.setAttribute("aria-label",c.name+" 추가");b.disabled=n>=8;b.onclick=()=>pick(l,c);li.append(b)}
+    ul.append(li)}
+  ul.scrollTop=top;
 }
+// 창은 열어 둔 채 담기만 하고, 거래는 창을 닫을 때 한꺼번에 불러온다
 function pick(l,c){
-  if(S.items.length>=8){$("fs").textContent="최대 8곳까지 비교할 수 있습니다. 목록에서 하나를 먼저 빼 주세요.";return}
+  if(S.items.length>=8)return;
   const used=new Set(S.items.map(i=>i.slot));let slot=0;while(used.has(slot))slot++;
-  if(S.type&&S.items.some(i=>i.key===c.key)){$("fs").textContent="이미 목록에 있는 단지입니다. 다른 평형과 비교하려면 위의 평형을 '단지별'로 바꿔 주세요.";return}
-  // 같은 단지를 다시 고르면 아직 안 고른 평형으로 넣는다
-  const taken=S.items.filter(i=>i.key===c.key).map(i=>i.area),rest=areasOf(c).filter(a=>!taken.includes(a[0])).sort((a,b)=>b[1]-a[1]);
-  if(taken.length&&!rest.length){$("fs").textContent="이 단지의 모든 평형이 이미 목록에 있습니다.";return}
-  S.items.push({lawd:l,key:c.key,name:norm(c.name).length<=3?c.umd+" "+c.name:c.name,area:taken.length?rest[0][0]:bestArea(c),slot});save();$("dlg").close();refresh();
+  S.items.push({lawd:l,key:c.key,name:norm(c.name).length<=3?c.umd+" "+c.name:c.name,area:bestArea(c),slot});save();dirty=true;found();
 }
 /* ---------- 시작 ---------- */
 for(const[v,t]of[[12,"1년"],[36,"3년"],[60,"5년"],[120,"10년"],["all","전체"]]){const b=el("button","",t);b.dataset.v=v;b.onclick=()=>{S.preset=v;S.to=NOW;S.from=v==="all"?FIRST:NOW-v+1;limit=30;save();refresh()};$("presets").append(b)}
@@ -464,7 +475,10 @@ for(const m of["m1","m2"])for(let i=0;i<12;i++){const o=el("option","",i+1+"월"
 for(const k of["y1","m1","y2","m2"])$(k).onchange=()=>{let a=$("y1").value*12+ +$("m1").value,b=Math.min(NOW,$("y2").value*12+ +$("m2").value);a=Math.min(a,NOW);if(a>b)k[1]==="1"?b=a:a=b;S.from=a;S.to=b;S.preset=null;limit=30;save();refresh()};
 $("direct").onchange=e=>{S.direct=e.target.checked;save();render()};
 for(const s in REG){const g=el("optgroup");g.label=s;for(const c in RN)if(RN[c].s===s){const o=el("option","",s+" "+RN[c].n);o.value=c;g.append(o)}$("region").append(g)}
-$("region").value="41210";$("add").onclick=()=>openDlg();$("close").onclick=()=>$("dlg").close();$("region").onchange=regionLoad;$("q").oninput=()=>found();
+$("region").value="41210";for(const[v,t]of[["n","거래량순"],["new","신축순"],["old","구축순"]]){const b=el("button","",t);b.type="button";b.dataset.v=v;b.onclick=()=>{S.sort=v;save();found();$("found").scrollTop=0};$("sort").append(b)}
+$("done").onclick=()=>$("dlg").close();
+$("dlg").onclose=()=>{if(dirty){dirty=false;refresh()}};
+$("add").onclick=()=>openDlg();$("close").onclick=()=>$("dlg").close();$("region").onchange=regionLoad;$("q").oninput=()=>found();
 $("dlg").onclick=e=>{if(e.target===$("dlg"))$("dlg").close()};
 let rw=innerWidth;addEventListener("resize",()=>{if(innerWidth!==rw){rw=innerWidth;render()}});
 refresh();
