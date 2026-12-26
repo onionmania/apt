@@ -65,12 +65,13 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 #cards li.dim{opacity:.55}
 .r1{display:flex;align-items:center;gap:8px}
 .key{flex:none;width:16px;height:4px;border-radius:2px;background:var(--c)}
-.nm{flex:1;min-width:0;text-align:left;background:none;padding:0;min-height:32px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px}
+.nm{flex:1;min-width:0;text-align:left;background:none;padding:0;min-height:36px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;border-radius:4px}
 .x{background:none;min-height:36px;width:36px;padding:0;margin:-4px -8px -4px 0;color:var(--sub);font-size:20px;font-weight:400;line-height:1}
-.r2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0}
+.r2{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;margin:4px 0}
+.gain{font-size:18px;font-weight:700;white-space:nowrap}
 .rate{font-size:24px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}
-.r2 select{min-height:36px;font-size:14px}
+.r1 select{flex:none;min-height:36px;font-size:13.5px;padding:0 4px}
 .r3{font-size:14px}
 .r4{color:var(--sub);font-size:13px}
 .same{background:none;padding:0;min-height:30px;font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--sub);font-weight:500}
@@ -86,7 +87,7 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 #legend .v{font-size:15px;font-weight:750;text-align:right;white-space:nowrap}
 #legend .v.none{color:var(--sub);font-size:12px;font-weight:500}
 @media(min-width:760px){#legend{max-width:560px}}
-.chart{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.chart{position:relative;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart text{fill:var(--sub);font-size:12px}
 .tip{position:absolute;top:4px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 16px #0002;border-radius:10px;padding:8px 10px;font-size:13px;pointer-events:none;max-width:min(270px,80%);z-index:3}
@@ -349,15 +350,17 @@ function cards(){
     li.onclick=e=>{if(!e.target.closest("select,.x,.same"))setFocus(it.slot)};
     const r1=el("div","r1"),nm=el("button","nm",it.name);nm.title=it.name;nm.setAttribute("aria-pressed",focus===it.slot);
     const x=el("button","x","×");x.setAttribute("aria-label",it.name+" 빼기");x.onclick=()=>askRemove(it);
-    r1.append(el("i","key"),nm,x);li.append(r1);
-    const r2=el("div","r2");
-    r2.append(el("div","rate "+sgn(d.rate),d.rate!=null?pct(d.rate):"–"));
+    r1.append(el("i","key"),nm);
     if(d.c){const s=el("select");s.setAttribute("aria-label",it.name+" 평형");
       const ar=areasOf(d.c);if(d.area!=null&&!ar.some(a=>a[0]===d.area))ar.push([d.area,0]);
       if(d.area==null){const o=el("option","",S.type+"타입 없음");o.disabled=o.selected=true;s.append(o)}
-      for(const[a,n]of ar){const o=el("option","",`${a}㎡ (약 ${pyeong(a)}평형)`);o.value=a;o.selected=a===d.area;s.append(o)}
+      for(const[a,n]of ar){const o=el("option","",`${a}㎡ · ${pyeong(a)}평`);o.value=a;o.selected=a===d.area;s.append(o)}
       // 하나만 바꾸면 "단지별"로 전환하고, 나머지는 지금 보이는 평형을 유지한다
-      s.onchange=()=>{const v=+s.value;if(S.type){for(const o of D)if(o.area!=null)o.it.area=o.area;S.type=null}it.area=v;save();render()};r2.append(s)}
+      s.onchange=()=>{const v=+s.value;if(S.type){for(const o of D)if(o.area!=null)o.it.area=o.area;S.type=null}it.area=v;save();render()};r1.append(s)}
+    r1.append(x);li.append(r1);
+    const r2=el("div","r2");
+    r2.append(el("span","rate "+sgn(d.rate),d.rate!=null?pct(d.rate):"–"));
+    if(d.f){const g=d.l.v-d.f.v;r2.append(el("span","gain "+sgn(d.rate),(g>0?"+":g<0?"−":"")+eok(Math.abs(g))))}
     li.append(r2);
     if(d.f){li.append(el("div","r3",`${eok(d.f.v)} → ${eok(d.l.v)}`));
       li.append(el("div","r4",[`${bName(d.f.b)}~${bName(d.l.b)}`,d.cagr!=null?`연평균 ${pct(d.cagr)}`:null].filter(Boolean).join(" · ")));
@@ -404,7 +407,7 @@ function chart(box,kind){
     if(price&&focus!=null){let bd=16,b=null;for(const o of dots){const k=Math.hypot(o.px-px,o.py-py);if(k<bd){bd=k;b=o}}
       if(b){cross.setAttribute("visibility","hidden");ring.setAttribute("cx",b.px);ring.setAttribute("cy",b.py);ring.setAttribute("visibility","visible");tip.textContent="";tip.append(el("div","t",b.r[6].replaceAll("-",".")),el("b","",won(b.r[7])),el("div","t",`${b.r[8]}층 · 전용 ${b.r[5]}㎡${b.r[10]?" · 직거래":""}`));place(b.px);return}}
     let k=0;bs.forEach((b,i)=>{if(Math.abs(X(b+S.unit/2)-px)<Math.abs(X(bs[k]+S.unit/2)-px))k=i});cur=k;bucket(bs[k])};
-  s.onpointermove=move;s.onpointerdown=move;s.onpointerleave=e=>{if(e.pointerType==="mouse")hide()};
+  s.onpointermove=e=>{if(e.pointerType==="mouse")move(e)};s.onclick=move;s.onpointerleave=e=>{if(e.pointerType==="mouse")hide()};
   s.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!tip.hidden)cur=Math.max(0,Math.min(bs.length-1,cur+(e.key==="ArrowLeft"?-1:1)));bucket(bs[cur])}else if(e.key==="Escape")hide()};
   s.onblur=hide;
 }
