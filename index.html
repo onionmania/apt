@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="실거래가">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23191919'/><path d='M7 22l6-7 5 4 7-10' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="apple-touch-icon" href="icons/app-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/app-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{color-scheme:light dark;--page:#f6f6f4;--card:#fff;--ink:#191919;--sub:#666;--line:#e7e7e7;--axis:#c2c2c2;--btn:#efefec;--up:#c9282d;--down:#1b64be;
@@ -75,15 +75,17 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 .r4{color:var(--sub);font-size:13px}
 .same{background:none;padding:0;min-height:30px;font-size:13px;text-decoration:underline;text-underline-offset:3px;color:var(--sub);font-weight:500}
 .lh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 8px}
-#legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:12px}
-@media(max-width:600px){#legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#legend button{display:grid;grid-template-columns:10px minmax(0,1fr);align-content:center;column-gap:7px;min-width:0;min-height:52px;padding:6px 8px;text-align:left;font-size:13.5px;line-height:1.35;background:var(--card);border:2px solid transparent}
-#legend .key{width:10px;grid-row:1;align-self:center}
-#legend .v{grid-column:2;font-size:15px;font-weight:750}
-#legend .v.none{color:var(--sub);font-size:13px;font-weight:500}
+#legend{display:flex;flex-direction:column;gap:2px;background:var(--card);border-radius:16px;padding:6px;margin-bottom:16px}
+#legend:empty{display:none}
+#legend button{display:grid;grid-template-columns:20px 10px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:40px;padding:3px 8px;text-align:left;font-size:14px;line-height:1.3;background:none;border:2px solid transparent}
 #legend button[aria-pressed=true]{border-color:var(--c)}
 #legend.f button[aria-pressed=false]{opacity:.55}
+#legend .no{color:var(--sub);font-size:13px;font-weight:700;text-align:center}
+#legend .key{width:10px}
 #legend .n{min-width:0;overflow-wrap:anywhere}
+#legend .v{font-size:15px;font-weight:750;text-align:right;white-space:nowrap}
+#legend .v.none{color:var(--sub);font-size:12px;font-weight:500}
+@media(min-width:760px){#legend{max-width:560px}}
 .chart{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart text{fill:var(--sub);font-size:12px}
@@ -338,7 +340,7 @@ function setFocus(s){focus=focus===s?null:s;render()}
 function cards(){
   const lg=$("legend");lg.textContent="";lg.className=focus!=null?"f":"";
   $("lh").hidden=!D.length;
-  [...D].sort((a,b)=>(b.rate??-9)-(a.rate??-9)).forEach(d=>{const b=el("button");b.style.setProperty("--c",d.color);b.setAttribute("aria-pressed",focus===d.it.slot);b.append(el("i","key"),el("span","n",d.it.name));
+  [...D].sort((a,b)=>(b.rate??-9)-(a.rate??-9)).forEach((d,i)=>{const b=el("button");b.style.setProperty("--c",d.color);b.setAttribute("aria-pressed",focus===d.it.slot);b.append(el("span","no",d.rate!=null?i+1:"–"),el("i","key"),el("span","n",d.it.name));
     const none=d.c&&d.area==null;
     b.append(d.rate!=null?el("span","v "+sgn(d.rate),pct(d.rate)):el("span","v none",none?S.type+"타입 없음":"–"));b.onclick=()=>setFocus(d.it.slot);lg.append(b)});
   const ul=$("cards");ul.textContent="";
@@ -367,12 +369,12 @@ function cards(){
 }
 function ticks(lo,hi,n){const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw);const o=[];for(let v=Math.ceil(lo/s-1e-9)*s;v<=hi+s*1e-6;v+=s)o.push(Math.abs(v)<s*1e-9?0:v);return o}
 function chart(box,kind){
-  box.textContent="";const act=D.filter(d=>d.pts.length);
+  box.style.minHeight=box.offsetHeight+"px";box.textContent="";const act=D.filter(d=>d.pts.length);
   if(!act.length){box.append(el("div","empty",S.items.length?"표시할 거래가 아직 없습니다":"단지를 추가하면 그래프가 그려집니다"));return}
-  const W=Math.max(280,box.clientWidth),H=W<560?300:380,L=44,R=8,T=12,B=26,price=kind==="v";
+  const W=Math.max(280,box.clientWidth),H=W<560?300:380;box.style.minHeight=H+"px";const L=44,R=8,T=12,B=26,price=kind==="v";
   const x0=S.from,x1=S.to+1,X=v=>L+(v-x0)/(x1-x0)*(W-L-R);
   const dots=price?act.flatMap(d=>focus!=null&&d.it.slot!==focus?[]:d.rows.map(r=>({d,r,x:mi(r[6])+(+r[6].slice(8)-1)/31}))):[];
-  const vals=act.flatMap(d=>d.pts.map(p=>p[kind])).concat(dots.map(o=>o.r[7]));if(!price)vals.push(0);
+  const vals=act.flatMap(d=>d.pts.map(p=>p[kind])).concat(price?act.flatMap(d=>d.rows.map(r=>r[7])):[]);if(!price)vals.push(0);
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*.05||Math.abs(hi)*.05||.05;lo-=pad;hi+=pad;if(price)lo=Math.max(0,lo);
   const Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
   const s=sv("svg",{viewBox:`0 0 ${W} ${H}`,height:H,role:"img",tabindex:0,"aria-label":(price?"매매가":"상승률")+" 추이 그래프. 좌우 화살표로 시점을 옮깁니다. 값은 아래 단지 목록에도 있습니다."});

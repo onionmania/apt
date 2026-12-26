@@ -1,6 +1,6 @@
 // 화면 파일만 보관한다. 항상 새 버전을 먼저 받고, 연결이 안 될 때만 저장분을 쓴다.
-const CACHE="apt-shell-1";
-self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./","manifest.webmanifest","icons/icon-192.png"])))});
+const CACHE="apt-shell-2";
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./","manifest.webmanifest","icons/app-192.png"])))});
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
   const u=new URL(e.request.url);
