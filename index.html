@@ -88,7 +88,7 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 #legend .v.none{color:var(--sub);font-size:12px;font-weight:500}
 @media(min-width:760px){#legend{max-width:560px}}
 .chart{position:relative;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
-.chart svg{display:block;width:100%;overflow:visible}
+.chart svg{display:block;width:100%;overflow:visible;touch-action:pan-y pinch-zoom}
 .chart text{fill:var(--sub);font-size:12px}
 /* 값 표시 칸: 그래프를 가리지 않도록 아래에 고정 */
 .chart svg:focus:not(:focus-visible){outline:none}
@@ -407,7 +407,7 @@ function chart(box,kind){
   let cur=bs.indexOf(picked[kind]);if(cur<0){cur=bs.length-1;picked[kind]=null}
   // 줄 수가 항상 단지 수와 같아서, 무엇을 눌러도 높이가 변하지 않는다
   const fill=(b,deal)=>{read.textContent="";
-    const t=el("div","t");t.append(el("b","",deal?`${deal.r[6].replaceAll("-",".")} · ${won(deal.r[7])} · ${deal.r[8]}층${deal.r[10]?" · 직거래":""}`:bName(b)),el("span","",deal?"거래 1건":picked[kind]==null?"최신 · 그래프를 눌러 보세요":""));read.append(t);
+    const t=el("div","t");t.append(el("b","",deal?`${deal.r[6].replaceAll("-",".")} · ${won(deal.r[7])} · ${deal.r[8]}층${deal.r[10]?" · 직거래":""}`:bName(b)),el("span","",deal?"거래 1건":picked[kind]==null?"최신 · 좌우로 밀어 보세요":""));read.append(t);
     for(const o of act.map(d=>({d,p:d.pts.find(p=>p.b===b)})).sort((a,c)=>(c.p?c.p[kind]:-1e18)-(a.p?a.p[kind]:-1e18))){
       const r=el("div","row"+(o.p?"":" none")+(focus!=null&&o.d.it.slot!==focus?" dim":""));r.style.setProperty("--c",o.d.color);
       r.append(el("i"),el("span","",label(o.d)),el("small","",price&&o.p?o.p.n+"건":""),el("b","",o.p?(price?eok(o.p.v):pct(o.p.r)):"거래 없음"));read.append(r)}};
@@ -415,11 +415,15 @@ function chart(box,kind){
   const bucket=b=>{picked[kind]=b;mark(b);fill(b)};
   const reset=()=>{picked[kind]=null;cur=bs.length-1;cross.setAttribute("visibility","hidden");ring.setAttribute("visibility","hidden");fill(bs[cur])};
   if(picked[kind]!=null)mark(bs[cur]);fill(bs[cur]);
-  const move=e=>{const q=s.getBoundingClientRect(),px=(e.clientX-q.left)*W/q.width,py=(e.clientY-q.top)*H/q.height;
-    if(price&&focus!=null){let bd=16,b=null;for(const o of dots){const k=Math.hypot(o.px-px,o.py-py);if(k<bd){bd=k;b=o}}
+  const move=(e,scrub)=>{const q=s.getBoundingClientRect(),px=(e.clientX-q.left)*W/q.width,py=(e.clientY-q.top)*H/q.height;
+    if(price&&focus!=null&&!scrub){let bd=16,b=null;for(const o of dots){const k=Math.hypot(o.px-px,o.py-py);if(k<bd){bd=k;b=o}}
       if(b){cross.setAttribute("visibility","hidden");ring.setAttribute("cx",b.px);ring.setAttribute("cy",b.py);ring.setAttribute("visibility","visible");fill(Math.floor(mi(b.r[6])/S.unit)*S.unit,b);return}}
     let k=0;bs.forEach((b,i)=>{if(Math.abs(X(b+S.unit/2)-px)<Math.abs(X(bs[k]+S.unit/2)-px))k=i});cur=k;bucket(bs[k])};
-  s.onpointermove=e=>{if(e.pointerType==="mouse")move(e)};s.onclick=move;
+  // 터치: 위아래로 밀면 화면 스크롤, 좌우로 밀면 세로선이 손가락을 따라 움직인다
+  let sx=0,sy=0,drag=false;
+  s.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;drag=false};
+  s.onpointermove=e=>{if(e.pointerType==="mouse")return move(e);const dx=Math.abs(e.clientX-sx);if(!drag&&dx>6&&dx>Math.abs(e.clientY-sy))drag=true;if(drag)move(e,true)};
+  s.onclick=e=>move(e);
   s.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();cur=Math.max(0,Math.min(bs.length-1,cur+(e.key==="ArrowLeft"?-1:1)));bucket(bs[cur])}else if(e.key==="Escape")reset()};
 }
 /* ---------- 단지 추가 ---------- */
