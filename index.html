@@ -90,12 +90,20 @@ label.chk input{width:18px;height:18px;accent-color:var(--ink);margin:0}
 .chart{position:relative;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .chart svg{display:block;width:100%;overflow:visible}
 .chart text{fill:var(--sub);font-size:12px}
-.tip{position:absolute;top:4px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 16px #0002;border-radius:10px;padding:8px 10px;font-size:13px;pointer-events:none;max-width:min(270px,80%);z-index:3}
-.tip b{font-weight:700}
-.tip .t{color:var(--sub);margin-bottom:2px}
-.tip .row{display:grid;grid-template-columns:12px auto 1fr;gap:6px;align-items:center;white-space:nowrap}
-.tip .row i{height:3px;border-radius:2px;background:var(--c)}
-.tip .row span{color:var(--sub);overflow:hidden;text-overflow:ellipsis}
+/* 값 표시 칸: 그래프를 가리지 않도록 아래에 고정 */
+.chart svg:focus:not(:focus-visible){outline:none}
+.read{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:13.5px}
+.read .t{display:flex;justify-content:space-between;gap:8px;line-height:20px;margin-bottom:2px;white-space:nowrap}
+.read .t b{overflow:hidden;text-overflow:ellipsis}
+.read .t span{color:var(--sub);font-size:12px;flex:none}
+.read .row{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:8px;align-items:center;height:26px;white-space:nowrap}
+.read .row i{height:3px;border-radius:2px;background:var(--c)}
+.read .row span{overflow:hidden;text-overflow:ellipsis}
+.read .row small{color:var(--sub);font-size:12px}
+.read .row b{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.read .row.dim{opacity:.5}
+.read .row.none b{color:var(--sub);font-weight:400;font-size:12px}
+@media(min-width:760px){.read{max-width:560px}}
 .empty{padding:48px 0;text-align:center;color:var(--sub)}
 dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(480px,calc(100vw - 24px));max-height:min(760px,92dvh);padding:16px;flex-direction:column;gap:10px}
 dialog[open]{display:flex}
@@ -215,7 +223,7 @@ if(!S||!Array.isArray(S.items))S={items:SEED.map((s,i)=>({lawd:s.lawd,seed:i,key
 if(S.preset){S.from=S.preset==="all"?FIRST:NOW-S.preset+1;S.to=NOW}
 S.to=Math.min(S.to,NOW);
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{}};
-let focus=null;
+let focus=null;const picked={v:null,r:null};
 /* ---------- 데이터 ---------- */
 const mem=new Map();let dbp=null;
 // 주소 끝에 #fresh 를 붙이면 이 기기의 저장분을 쓰지 않는다(새 기기처럼 확인할 때)
@@ -394,22 +402,25 @@ function chart(box,kind){
       if(i&&p.b-P[i-1].b>S.unit*2){g.append(sv("path",{d:`M${X(Math.max(P[i-1].x,x0))} ${Y(P[i-1][kind])}L${c}`,"stroke-dasharray":"2 5"}));run+="M"+c}else run+=(i?"L":"M")+c});
     g.append(sv("path",{d:run}));const l=P.at(-1);g.append(sv("circle",{cx:l.sx,cy:Y(l[kind]),r:4,style:`fill:${d.color};stroke:var(--card)`,"stroke-width":2}));s.append(g)}
   const cross=sv("line",{y1:T,y2:H-B,stroke:"var(--sub)","stroke-width":1,visibility:"hidden"}),ring=sv("circle",{r:7,fill:"none",stroke:"var(--ink)","stroke-width":2,visibility:"hidden"});s.append(cross,ring);
-  const tip=el("div","tip");tip.hidden=true;box.append(s,tip);
-  const bs=[...new Set(act.filter(d=>focus==null||d.it.slot===focus).flatMap(d=>d.pts.map(p=>p.b)))].sort((a,b)=>a-b);let cur=bs.length-1;
-  const hide=()=>{tip.hidden=true;cross.setAttribute("visibility","hidden");ring.setAttribute("visibility","hidden")};
-  const place=px=>{tip.hidden=false;const right=px<W/2;tip.style.left=right?"auto":L+4+"px";tip.style.right=right?R+"px":"auto"};
-  const bucket=b=>{const px=X(Math.min(Math.max(b+S.unit/2,x0),x1));cross.setAttribute("x1",px);cross.setAttribute("x2",px);cross.setAttribute("visibility","visible");ring.setAttribute("visibility","hidden");
-    tip.textContent="";tip.append(el("div","t",bName(b)));
-    for(const o of act.filter(d=>focus==null||d.it.slot===focus).map(d=>({d,p:d.pts.find(p=>p.b===b)})).filter(o=>o.p).sort((a,c)=>c.p[kind]-a.p[kind])){
-      const r=el("div","row");r.style.setProperty("--c",o.d.color);r.append(el("i"),el("b","",price?eok(o.p.v):pct(o.p.r)),el("span","",`${label(o.d)}${price?` · ${o.p.n}건`:""}`));tip.append(r)}
-    place(px)};
+  const read=el("div","read");read.setAttribute("aria-live","polite");box.append(s,read);
+  const bs=[...new Set(act.filter(d=>focus==null||d.it.slot===focus).flatMap(d=>d.pts.map(p=>p.b)))].sort((a,b)=>a-b);
+  let cur=bs.indexOf(picked[kind]);if(cur<0){cur=bs.length-1;picked[kind]=null}
+  // 줄 수가 항상 단지 수와 같아서, 무엇을 눌러도 높이가 변하지 않는다
+  const fill=(b,deal)=>{read.textContent="";
+    const t=el("div","t");t.append(el("b","",deal?`${deal.r[6].replaceAll("-",".")} · ${won(deal.r[7])} · ${deal.r[8]}층${deal.r[10]?" · 직거래":""}`:bName(b)),el("span","",deal?"거래 1건":picked[kind]==null?"최신 · 그래프를 눌러 보세요":""));read.append(t);
+    for(const o of act.map(d=>({d,p:d.pts.find(p=>p.b===b)})).sort((a,c)=>(c.p?c.p[kind]:-1e18)-(a.p?a.p[kind]:-1e18))){
+      const r=el("div","row"+(o.p?"":" none")+(focus!=null&&o.d.it.slot!==focus?" dim":""));r.style.setProperty("--c",o.d.color);
+      r.append(el("i"),el("span","",label(o.d)),el("small","",price&&o.p?o.p.n+"건":""),el("b","",o.p?(price?eok(o.p.v):pct(o.p.r)):"거래 없음"));read.append(r)}};
+  const mark=b=>{const px=X(Math.min(Math.max(b+S.unit/2,x0),x1));cross.setAttribute("x1",px);cross.setAttribute("x2",px);cross.setAttribute("visibility","visible");ring.setAttribute("visibility","hidden")};
+  const bucket=b=>{picked[kind]=b;mark(b);fill(b)};
+  const reset=()=>{picked[kind]=null;cur=bs.length-1;cross.setAttribute("visibility","hidden");ring.setAttribute("visibility","hidden");fill(bs[cur])};
+  if(picked[kind]!=null)mark(bs[cur]);fill(bs[cur]);
   const move=e=>{const q=s.getBoundingClientRect(),px=(e.clientX-q.left)*W/q.width,py=(e.clientY-q.top)*H/q.height;
     if(price&&focus!=null){let bd=16,b=null;for(const o of dots){const k=Math.hypot(o.px-px,o.py-py);if(k<bd){bd=k;b=o}}
-      if(b){cross.setAttribute("visibility","hidden");ring.setAttribute("cx",b.px);ring.setAttribute("cy",b.py);ring.setAttribute("visibility","visible");tip.textContent="";tip.append(el("div","t",b.r[6].replaceAll("-",".")),el("b","",won(b.r[7])),el("div","t",`${b.r[8]}층 · 전용 ${b.r[5]}㎡${b.r[10]?" · 직거래":""}`));place(b.px);return}}
+      if(b){cross.setAttribute("visibility","hidden");ring.setAttribute("cx",b.px);ring.setAttribute("cy",b.py);ring.setAttribute("visibility","visible");fill(Math.floor(mi(b.r[6])/S.unit)*S.unit,b);return}}
     let k=0;bs.forEach((b,i)=>{if(Math.abs(X(b+S.unit/2)-px)<Math.abs(X(bs[k]+S.unit/2)-px))k=i});cur=k;bucket(bs[k])};
-  s.onpointermove=e=>{if(e.pointerType==="mouse")move(e)};s.onclick=move;s.onpointerleave=e=>{if(e.pointerType==="mouse")hide()};
-  s.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();if(!tip.hidden)cur=Math.max(0,Math.min(bs.length-1,cur+(e.key==="ArrowLeft"?-1:1)));bucket(bs[cur])}else if(e.key==="Escape")hide()};
-  s.onblur=hide;
+  s.onpointermove=e=>{if(e.pointerType==="mouse")move(e)};s.onclick=move;
+  s.onkeydown=e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();cur=Math.max(0,Math.min(bs.length-1,cur+(e.key==="ArrowLeft"?-1:1)));bucket(bs[cur])}else if(e.key==="Escape")reset()};
 }
 /* ---------- 단지 추가 ---------- */
 let dl=null,dtok=0,dong=null,dirty=false;
